@@ -1,0 +1,1 @@
+Extract the entire ZIP. Open index.html in a browser, or serve this folder using a static web server. Review decisions stay in browser storage; export JSON to transfer or restore. CSV includes all 81 exercises. No Team Hub connection. Source V8 GIF bytes unchanged.
