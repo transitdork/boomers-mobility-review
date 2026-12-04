@@ -7,15 +7,20 @@ button,select,input{min-height:44px}
 #search{max-width:100%}
 .personal{background:#dbeee5}
 .variant-label{display:block}
+.storyboards{margin:16px 0;padding:12px 0;border-block:1px solid #dce3ed}
+.storyboards h3{margin-top:0}
+.storyboards figure{margin:12px 0}
+.storyboards img{display:block;width:100%;height:auto;border-radius:8px;background:#e8edf4}
+.storyboards figcaption{margin-top:4px}
 @media(max-width:650px){.layout{grid-template-columns:minmax(0,1fr)}}
-</style><header><small>BULLEEN BOOMERS • U16 GIRLS 6</small><h1>Mobility animation review</h1><div>V1.1 · Standalone review · V8 source library</div></header><main><div id="stats" class="stats"></div><div class="panel"><progress id="progress" aria-label="Personal review progress"></progress><div id="summary"></div><div id="message" role="status" class="muted"></div><nav><button id="exerciseTab" class="primary">Exercise review</button><button id="sessionTab">35-session coverage</button><button id="export">Export full backup</button><button id="csv">Export CSV</button><button id="import">Import backup</button><input type="file" id="file" accept=".json" hidden></nav></div><section id="review"><div class="tools"><input id="search" placeholder="Search ID or exercise" aria-label="Search exercises"><select id="filter" aria-label="Filter exercises"><option value="all">All exercises</option><option value="unreviewed">Unreviewed by me</option><option value="reviewed">Reviewed by me</option><option value="missing">Missing GIF</option><option value="uploaded">Has uploaded GIFs</option><option value="pending">Awaiting GIF decision</option><option value="approved">Approved</option><option value="unresolved">Unresolved decision</option><option value="rejected">Rejected</option><option value="historical">Historically approved</option></select><button id="prev">Previous</button><button id="next">Next</button><button id="nextUnreviewed">Next unreviewed</button></div><div class="layout"><aside class="panel list" id="list"></aside><article class="panel" id="detail"></article></div></section><section id="coverage" hidden class="panel"></section><p class="muted">Your reviews and GIF uploads are saved in this browser. Export a full backup to move them to another device or browser.</p></main><script src="data.js"></script>
+</style><header><small>BULLEEN BOOMERS • U16 GIRLS 6</small><h1>Mobility animation review</h1><div>V1.2 · Standalone review · V8 source library</div></header><main><div id="stats" class="stats"></div><div class="panel"><progress id="progress" aria-label="Personal review progress"></progress><div id="summary"></div><div id="message" role="status" class="muted"></div><nav><button id="exerciseTab" class="primary">Exercise review</button><button id="sessionTab">35-session coverage</button><button id="export">Export full backup</button><button id="csv">Export CSV</button><button id="import">Import backup</button><input type="file" id="file" accept=".json" hidden></nav></div><section id="review"><div class="tools"><input id="search" placeholder="Search ID or exercise" aria-label="Search exercises"><select id="filter" aria-label="Filter exercises"><option value="all">All exercises</option><option value="unreviewed">Unreviewed by me</option><option value="reviewed">Reviewed by me</option><option value="missing">Missing GIF</option><option value="uploaded">Has uploaded GIFs</option><option value="pending">Awaiting GIF decision</option><option value="approved">Approved</option><option value="unresolved">Unresolved decision</option><option value="rejected">Rejected</option><option value="historical">Historically approved</option></select><button id="prev">Previous</button><button id="next">Next</button><button id="nextUnreviewed">Next unreviewed</button></div><div class="layout"><aside class="panel list" id="list"></aside><article class="panel" id="detail"></article></div></section><section id="coverage" hidden class="panel"></section><p class="muted">Your reviews, GIFs and storyboards are saved in this browser. Export a full backup to move them to another device or browser.</p></main><script src="data.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char =>
   ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'})[char]);
 const byId = Object.fromEntries(exercises.map(exercise => [exercise.id, exercise]));
 const legacyKey = 'boomers-mobility-v8-review-v1';
-const emptyState = () => ({decisions: {}, uploads: {}});
+const emptyState = () => ({decisions: {}, uploads: {}, storyboards: {}});
 let state = emptyState(), db, busy = true, current = 'M001', selected = '';
 const urls = new Map();
 
@@ -75,7 +80,9 @@ function accessState(database, change) {
 
 function applyState(next) {
   for (const [asset, url] of urls) {
-    if (!next.uploads[asset] || next.uploads[asset] !== state.uploads[asset]) {
+    const nextFile = next.uploads[asset] || next.storyboards?.[asset];
+    const previousFile = state.uploads[asset] || state.storyboards?.[asset];
+    if (!nextFile || nextFile !== previousFile) {
       URL.revokeObjectURL(url);
       urls.delete(asset);
     }
@@ -84,7 +91,7 @@ function applyState(next) {
 }
 
 function assetUrl(asset) {
-  const upload = state.uploads[asset];
+  const upload = state.uploads[asset] || state.storyboards?.[asset];
   if (!upload) return asset;
   if (!urls.has(asset)) urls.set(asset, URL.createObjectURL(upload.blob));
   return urls.get(asset);
@@ -226,6 +233,15 @@ function render() {
     </button>`;
   }).join('');
 
+  const storyboards = Object.entries(state.storyboards || {})
+    .filter(([, storyboard]) => storyboard.exercise === id)
+    .map(([asset, storyboard], index) => `<figure>
+      <a href="${esc(assetUrl(asset))}" target="_blank" rel="noopener" aria-label="Open storyboard ${index + 1} at full size">
+        <img loading="lazy" src="${esc(assetUrl(asset))}" alt="${esc(exercise.name)} storyboard ${index + 1}">
+      </a>
+      <figcaption>${esc(storyboard.name)}</figcaption>
+    </figure>`).join('');
+
   $('detail').innerHTML = `
     <span class="tag">${id} · ${statusNames[status(exercise)]}</span>
     <span class="tag ${reviewed(exercise) ? 'personal' : ''}">${reviewLabel(exercise)}</span>
@@ -238,6 +254,15 @@ function render() {
     <div class="variants">${variants}</div>
     <div class="actions"><button id="upload" ${locked}>Upload GIFs</button>
       <input type="file" id="gifFiles" accept="image/gif,.gif" multiple hidden></div>
+    <section class="storyboards" aria-labelledby="storyboardHeading">
+      <h3 id="storyboardHeading">Storyboards</h3>
+      ${storyboards || '<p class="muted">No storyboards uploaded.</p>'}
+      <div class="actions">
+        <button id="uploadStoryboards" ${locked}>Upload storyboards</button>
+        <input type="file" id="storyboardFiles" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" multiple hidden>
+        <small>PNG, JPEG or WebP</small>
+      </div>
+    </section>
     <h3>Instructions</h3><p>${esc(exercise.instruction)}</p>
     <p><b>Technique cue:</b> ${esc(exercise.cue)}</p>
     <div class="note"><b>Known limitations / verification</b><p>${esc(exercise.limitations || 'None recorded')}</p></div>
@@ -279,6 +304,22 @@ function render() {
   $('reset').onclick = () => runOperation(() => changeDecision(id, () => null), 'V8 status restored.', () => {
     if (current === id) selected = assignedAsset(exercise);
   });
+  $('uploadStoryboards').onclick = () => $('storyboardFiles').click();
+  $('storyboardFiles').onchange = event => {
+    const files = Array.from(event.target.files);
+    event.target.value = '';
+    if (!files.length) return;
+    runOperation(async () => {
+      const additions = {};
+      for (const file of files) {
+        const blob = await validateStoryboard(file, file.name);
+        additions['storyboard:' + crypto.randomUUID()] = {exercise: id, name: file.name, blob};
+      }
+      applyState(await accessState(db, latest => ({
+        ...latest, storyboards: {...latest.storyboards, ...additions}
+      })));
+    }, files.length === 1 ? 'Storyboard saved.' : `${files.length} storyboards saved.`);
+  };
   $('upload').onclick = () => $('gifFiles').click();
   $('gifFiles').onchange = event => {
     const files = Array.from(event.target.files);
@@ -333,13 +374,30 @@ async function validateGif(blob, name) {
     }
   }
   if (!trailer || frames < 2) throw Error(name + ' must be a valid animated GIF.');
-  const url = URL.createObjectURL(new Blob([blob], {type: 'image/gif'}));
+  await decodeImage(new Blob([blob], {type: 'image/gif'}), name);
+}
+
+async function validateStoryboard(file, name) {
+  const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const text = String.fromCharCode(...bytes);
+  let type;
+  if (text.startsWith('\x89PNG\r\n\x1a\n')) type = 'image/png';
+  else if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) type = 'image/jpeg';
+  else if (text.startsWith('RIFF') && text.slice(8) === 'WEBP') type = 'image/webp';
+  else throw Error(name + ' must be a PNG, JPEG or WebP image.');
+  const blob = new Blob([file], {type});
+  await decodeImage(blob, name);
+  return blob;
+}
+
+async function decodeImage(blob, name) {
+  const url = URL.createObjectURL(blob);
   try {
     const image = new Image();
     image.src = url;
     await image.decode();
   } catch {
-    throw Error(name + ' could not be decoded as a GIF.');
+    throw Error(name + ' could not be decoded as an image.');
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -382,7 +440,7 @@ function download(name, text, type) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-function gifBase64(blob) {
+function fileBase64(blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result.split(',')[1]);
@@ -400,21 +458,40 @@ async function parseBackup(file) {
   const backup = JSON.parse(await file.text());
   if (backup?.source !== 'V8') throw Error('Unrecognised mobility review backup.');
   if (backup.schema === 1) return {decisions: migrateDecisions(backup.decisions)};
-  if (backup.schema !== 2 || !Array.isArray(backup.uploads)) throw Error('Unsupported backup format.');
+  if (![2, 3].includes(backup.schema)) throw Error('Unsupported backup format.');
+  const uploads = await decodeBackupFiles(backup.uploads, 'upload', async (blob, name) => {
+    const gif = new Blob([blob], {type: 'image/gif'});
+    await validateGif(gif, name);
+    return gif;
+  });
+  const result = {decisions: validateDecisions(backup.decisions, uploads), uploads};
+  if (backup.schema === 3) {
+    result.storyboards = await decodeBackupFiles(backup.storyboards, 'storyboard', validateStoryboard);
+  }
+  return result;
+}
 
-  const uploads = {};
-  for (const entry of backup.uploads) {
-    if (!entry || typeof entry.id !== 'string' || !/^upload:[0-9a-f-]{36}$/.test(entry.id)
-      || Object.hasOwn(uploads, entry.id) || !Object.hasOwn(byId, entry.exercise)
+async function decodeBackupFiles(entries, prefix, validate) {
+  if (!Array.isArray(entries)) throw Error('Missing ' + prefix + ' files in backup.');
+  const files = {};
+  const idPattern = new RegExp('^' + prefix + ':[0-9a-f-]{36}$');
+  for (const entry of entries) {
+    if (!entry || typeof entry.id !== 'string' || !idPattern.test(entry.id)
+      || Object.hasOwn(files, entry.id) || !Object.hasOwn(byId, entry.exercise)
       || typeof entry.name !== 'string' || !entry.name || typeof entry.base64 !== 'string') {
-      throw Error('Invalid GIF entry in backup.');
+      throw Error('Invalid ' + prefix + ' entry in backup.');
     }
     const bytes = Uint8Array.from(atob(entry.base64), char => char.charCodeAt(0));
-    const blob = new Blob([bytes], {type: 'image/gif'});
-    await validateGif(blob, entry.name);
-    uploads[entry.id] = {exercise: entry.exercise, name: entry.name, blob};
+    const blob = await validate(new Blob([bytes]), entry.name);
+    files[entry.id] = {exercise: entry.exercise, name: entry.name, blob};
   }
-  return {decisions: validateDecisions(backup.decisions, uploads), uploads};
+  return files;
+}
+
+function encodeBackupFiles(files = {}) {
+  return Promise.all(Object.entries(files).map(async ([id, file]) => ({
+    id, exercise: file.exercise, name: file.name, base64: await fileBase64(file.blob)
+  })));
 }
 
 $('exerciseTab').onclick = () => tab(false);
@@ -423,10 +500,11 @@ $('search').oninput = render;
 $('filter').onchange = render;
 $('export').onclick = () => runOperation(async () => {
   const latest = await accessState(db);
-  const uploads = await Promise.all(Object.entries(latest.uploads).map(async ([id, upload]) => ({
-    id, exercise: upload.exercise, name: upload.name, base64: await gifBase64(upload.blob)
-  })));
-  download('mobility-review-backup.json', JSON.stringify({schema: 2, source: 'V8', decisions: latest.decisions, uploads}), 'application/json');
+  const [uploads, storyboards] = await Promise.all([
+    encodeBackupFiles(latest.uploads), encodeBackupFiles(latest.storyboards)
+  ]);
+  const backup = {schema: 3, source: 'V8', decisions: latest.decisions, uploads, storyboards};
+  download('mobility-review-backup.json', JSON.stringify(backup), 'application/json');
 }, 'Full backup exported.');
 $('csv').onclick = () => {
   const quote = value => '"' + String(value ?? '').replaceAll('"', '""') + '"';
@@ -446,8 +524,10 @@ $('file').onchange = event => {
   if (!file || !db || busy) return;
   runOperation(async () => {
     const imported = await parseBackup(file);
-    const scope = imported.uploads ? 'review decisions and uploaded GIFs' : 'review decisions';
-    if (!confirm('Replace current ' + scope + ' with this backup?')) return false;
+    const scope = ['review decisions'];
+    if (imported.uploads) scope.push('GIFs');
+    if (imported.storyboards) scope.push('storyboards');
+    if (!confirm('Replace current ' + scope.join(', ') + ' with this backup?')) return false;
     applyState(await accessState(db, latest => ({...latest, ...imported})));
     selected = assignedAsset(byId[current]);
   }, 'Backup restored.', () => {});
