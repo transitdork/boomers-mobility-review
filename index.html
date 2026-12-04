@@ -1,7 +1,483 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boomers | Mobility Review</title><style>
 *{box-sizing:border-box}body{margin:0;background:#f1f4f8;color:#142b50;font:16px system-ui,sans-serif}header{background:#142b50;color:white;padding:22px max(18px,calc((100% - 1100px)/2));border-bottom:6px solid #ffcf32}header small{color:#ffcf32;font-weight:800;letter-spacing:2px}h1{margin:6px 0;font-size:clamp(25px,5vw,36px)}main{max-width:1100px;margin:auto;padding:16px}button,select,input,textarea{font:inherit;padding:10px;border:1px solid #aab8ca;border-radius:8px;background:white;color:#142b50}button{cursor:pointer;font-weight:650}button.primary{background:#ffcf32;border-color:#ffcf32}button.danger{color:#a42b32}button:disabled{opacity:.45;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #d6a600}nav,.tools,.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.panel{background:white;border:1px solid #dce3ed;border-radius:12px;padding:16px;margin:12px 0}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.stat{background:white;border-radius:10px;padding:12px;border:1px solid #dce3ed}.stat b{display:block;font-size:26px}.muted,small{color:#58677d}header small{color:#ffcf32}progress{width:100%;accent-color:#244b80;height:12px}.layout{display:grid;grid-template-columns:260px 1fr;gap:14px}.list{max-height:720px;overflow:auto}.list button{width:100%;text-align:left;margin:3px 0;font-size:14px}.list button.active{background:#ffcf32}.hero{width:100%;max-height:420px;object-fit:contain;background:#e8edf4;border-radius:10px}.variants{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:12px 0}.variants button{padding:5px;font-size:12px;overflow-wrap:anywhere}.variants img{width:100%;height:100px;object-fit:contain}.variants .chosen{border:3px solid #244b80}.tag{display:inline-block;background:#e8edf4;padding:4px 8px;border-radius:5px;font-size:13px}.note{border-left:4px solid #e4b41b;padding:10px;background:#fff8df}textarea{width:100%;min-height:80px}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:10px;border-bottom:1px solid #dce3ed}a{color:#244b80}#message{min-height:24px} @media(max-width:650px){.layout{grid-template-columns:1fr}.list{max-height:180px}.stats{grid-template-columns:repeat(2,1fr)}.panel{padding:12px}td,th{padding:6px;font-size:13px}}
-</style><header><small>BULLEEN BOOMERS • U16 GIRLS 6</small><h1>Mobility animation review</h1><div>Standalone review · V8 source library · Not deployed to Team Hub</div></header><main><div id="stats" class="stats"></div><div class="panel"><progress id="progress" max="81"></progress><div id="summary"></div><div id="message" role="status" class="muted"></div><nav><button id="exerciseTab" class="primary">Exercise review</button><button id="sessionTab">35-session coverage</button><button id="export">Export decisions (JSON)</button><button id="csv">Export CSV</button><button id="import">Import backup</button><input type="file" id="file" accept=".json" hidden></nav></div><section id="review"><div class="tools"><input id="search" placeholder="Search ID or exercise" aria-label="Search exercises"><select id="filter" aria-label="Filter exercises"><option value="all">All exercises</option><option value="pending">Needs review</option><option value="approved">Approved</option><option value="unresolved">No asset / unresolved</option><option value="rejected">Rejected</option><option value="historical">Previously approved</option></select><button id="prev">Previous</button><button id="next">Next</button></div><div class="layout"><aside class="panel list" id="list"></aside><article class="panel" id="detail"></article></div></section><section id="coverage" hidden class="panel"></section><p class="muted">Review decisions are stored in this browser when local storage is available. Export a backup before changing devices or moving the folder. Approval here records visual selection, not clinical clearance.</p></main><script src="data.js"></script><script>
-const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const key='boomers-mobility-v8-review-v1';let decisions={},current='M001',selected='',storage=true;try{decisions=JSON.parse(localStorage.getItem(key)||'{}')}catch(e){storage=false}const byId=Object.fromEntries(exercises.map(e=>[e.id,e]));function status(e){return decisions[e.id]?.status||(e.approved?'approved':e.assets.length?'pending':'unresolved')}function save(){try{localStorage.setItem(key,JSON.stringify(decisions));$('message').textContent='Saved on this device.'}catch(e){$('message').textContent='Local saving unavailable. Export your decisions now.'}}function filtered(){return exercises.filter(e=>(e.id+' '+e.name).toLowerCase().includes($('search').value.toLowerCase())&&($('filter').value==='all'||($('filter').value==='historical'?!!e.approved:status(e)===$('filter').value)))}function choose(id){current=id;let e=byId[id];selected=decisions[id]?.asset||e.approved||e.assets[0]||'';render()}function counts(){let a=exercises.filter(e=>status(e)==='approved').length,p=exercises.filter(e=>status(e)==='pending').length,u=exercises.filter(e=>status(e)==='unresolved').length,r=81-a-p-u;$('stats').innerHTML=[[a,'Approved'],[p,'Needs review'],[u,'Unresolved'],[r,'Rejected']].map(([n,t])=>`<div class="stat"><b>${n}</b>${t}</div>`).join('');$('progress').value=a;$('summary').textContent=`${a}/81 approved • ${sessions.filter(s=>s.ids.every(id=>status(byId[id])==='approved')).length}/35 sessions fully approved • ${Object.keys(decisions).length} new review decisions`}
-function render(){counts();let f=filtered();$('list').innerHTML=f.map(e=>`<button data-id="${e.id}" class="${e.id===current?'active':''}">${e.id} · ${esc(e.name)}<br><small>${status(e)}</small></button>`).join('')||'No matching exercises.';$('list').querySelectorAll('button').forEach(b=>b.onclick=()=>choose(b.dataset.id));let e=byId[current];if(!e||!f.some(x=>x.id===current)){if(f.length){choose(f[0].id);return}$('detail').innerHTML='<p>No matching exercises.</p>';return}let d=decisions[e.id];$('detail').innerHTML=`<span class="tag">${e.id} · ${esc(status(e))}</span><h2>${esc(e.name)}</h2><p class="muted">Production ID: ${esc(e.production||'Not recorded')} · Historical evidence: ${esc(e.evidence)}</p>${selected?`<img class="hero" src="${esc(selected)}" alt="Animation of ${esc(e.name)}"><small>${esc(selected.split('/').pop())}</small>`:'<div class="note">No suitable animation identified in V8.</div>'}<div class="variants">${e.assets.map((a,i)=>`<button data-i="${i}" class="${a===selected?'chosen':''}"><img loading="lazy" src="${esc(a)}" alt="Alternative ${i+1}">${a===e.approved?'Prior approval':i===0?'Preferred candidate':'Alternative '+(i+1)}<br>${esc(a.match(/source-\d+/)?.[0]||'Existing GIF')}</button>`).join('')}</div><h3>Instructions</h3><p>${esc(e.instruction)}</p><p><b>Technique cue:</b> ${esc(e.cue)}</p><div class="note"><b>Known limitations / verification</b><p>${esc(e.limitations||'None recorded')}</p></div><p class="muted">Used in sessions ${sessions.filter(s=>s.ids.includes(e.id)).map(s=>s.id).join(', ')}</p><label for="notes">Review notes</label><textarea id="notes" placeholder="Record limitations or reasons for rejection">${esc(d?.notes||'')}</textarea><div class="actions"><button class="primary" id="approve" ${selected?'':'disabled'}>Approve selected GIF</button><button class="danger" id="reject">Reject exercise assignment</button><button id="defer">Mark unresolved</button><button id="reset">Restore V8 status</button></div>`;$('detail').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{let n=$('notes').value;selected=e.assets[+b.dataset.i];render();$('notes').value=n});function record(st){decisions[e.id]={status:st,asset:selected||null,notes:$('notes').value,updated:new Date().toISOString()};save();render()}$('approve').onclick=()=>record('approved');$('reject').onclick=()=>record('rejected');$('defer').onclick=()=>record('unresolved');$('reset').onclick=()=>{delete decisions[e.id];save();choose(e.id)};let i=f.findIndex(x=>x.id===current);$('prev').disabled=i<=0;$('next').disabled=i>=f.length-1;$('prev').onclick=()=>choose(f[i-1].id);$('next').onclick=()=>choose(f[i+1].id)}
-function coverage(){counts();$('coverage').innerHTML='<h2>Session coverage</h2><p>Asset availability and approval are tracked separately. Repeated exercises share one decision.</p><table><thead><tr><th>Session</th><th>Assets</th><th>Approved</th></tr></thead><tbody>'+sessions.map(s=>{let a=s.ids.filter(id=>status(byId[id])==='approved').length,b=s.ids.filter(id=>byId[id].assets.length).length;return `<tr><td><details><summary>${s.id}. ${esc(s.name)}</summary>${s.ids.map(id=>`<p><button data-jump="${id}">${id} ${esc(byId[id].name)}</button> ${status(byId[id])}</p>`).join('')}</details></td><td>${b}/${s.ids.length}</td><td>${a}/${s.ids.length}<progress max="${s.ids.length}" value="${a}"></progress></td></tr>`}).join('')+'</tbody></table>';$('coverage').querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{tab(false);$('filter').value='all';$('search').value='';choose(b.dataset.jump)})}function tab(s){$('review').hidden=s;$('coverage').hidden=!s;$('exerciseTab').className=s?'':'primary';$('sessionTab').className=s?'primary':'';if(s)coverage()}$('exerciseTab').onclick=()=>tab(false);$('sessionTab').onclick=()=>tab(true);$('search').oninput=render;$('filter').onchange=render;function download(name,text,type){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}$('export').onclick=()=>download('mobility-review-decisions.json',JSON.stringify({schema:1,source:'V8',decisions},null,2),'application/json');$('csv').onclick=()=>{let q=v=>'"'+String(v??'').replaceAll('"','""')+'"';download('mobility-review-register.csv',[['ID','Exercise','Status','Selected asset','Historical evidence','Notes','Decision date'],...exercises.map(e=>[e.id,e.name,status(e),decisions[e.id]?.asset||e.approved||'',e.evidence,decisions[e.id]?.notes||'',decisions[e.id]?.updated||''])].map(r=>r.map(q).join(',')).join('\r\n'),'text/csv')};$('import').onclick=()=>$('file').click();$('file').onchange=async()=>{try{let v=JSON.parse(await $('file').files[0].text());if(v.schema!==1||v.source!=='V8'||!v.decisions||typeof v.decisions!=='object')throw Error('Invalid V8 backup');for(let [id,d] of Object.entries(v.decisions)){if(!byId[id]||!['approved','rejected','unresolved'].includes(d.status)||(d.asset&&!byId[id].assets.includes(d.asset))||(d.status==='approved'&&!d.asset))throw Error('Invalid decision '+id)}if(confirm('Replace current review decisions with this backup?')){decisions=v.decisions;save();choose(current);if(!$('coverage').hidden)coverage()}}catch(e){$('message').textContent='Import failed: '+e.message}$('file').value=''};choose(current);if(!storage)$('message').textContent='Browser storage unavailable; use export backups.';
+
+button,select,input{min-height:44px}
+.layout{grid-template-columns:260px minmax(0,1fr)}
+#detail{min-width:0;overflow-wrap:anywhere}
+#search{max-width:100%}
+.personal{background:#dbeee5}
+.variant-label{display:block}
+@media(max-width:650px){.layout{grid-template-columns:minmax(0,1fr)}}
+</style><header><small>BULLEEN BOOMERS • U16 GIRLS 6</small><h1>Mobility animation review</h1><div>V1.1 · Standalone review · V8 source library</div></header><main><div id="stats" class="stats"></div><div class="panel"><progress id="progress" aria-label="Personal review progress"></progress><div id="summary"></div><div id="message" role="status" class="muted"></div><nav><button id="exerciseTab" class="primary">Exercise review</button><button id="sessionTab">35-session coverage</button><button id="export">Export full backup</button><button id="csv">Export CSV</button><button id="import">Import backup</button><input type="file" id="file" accept=".json" hidden></nav></div><section id="review"><div class="tools"><input id="search" placeholder="Search ID or exercise" aria-label="Search exercises"><select id="filter" aria-label="Filter exercises"><option value="all">All exercises</option><option value="unreviewed">Unreviewed by me</option><option value="reviewed">Reviewed by me</option><option value="missing">Missing GIF</option><option value="uploaded">Has uploaded GIFs</option><option value="pending">Awaiting GIF decision</option><option value="approved">Approved</option><option value="unresolved">Unresolved decision</option><option value="rejected">Rejected</option><option value="historical">Historically approved</option></select><button id="prev">Previous</button><button id="next">Next</button><button id="nextUnreviewed">Next unreviewed</button></div><div class="layout"><aside class="panel list" id="list"></aside><article class="panel" id="detail"></article></div></section><section id="coverage" hidden class="panel"></section><p class="muted">Your reviews and GIF uploads are saved in this browser. Export a full backup to move them to another device or browser.</p></main><script src="data.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = value => String(value ?? '').replace(/[&<>"']/g, char =>
+  ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'})[char]);
+const byId = Object.fromEntries(exercises.map(exercise => [exercise.id, exercise]));
+const legacyKey = 'boomers-mobility-v8-review-v1';
+const emptyState = () => ({decisions: {}, uploads: {}});
+let state = emptyState(), db, busy = true, current = 'M001', selected = '';
+const urls = new Map();
+
+function validateDecisions(decisions, uploads = {}, legacy = false) {
+  if (!decisions || typeof decisions !== 'object' || Array.isArray(decisions)) {
+    throw Error('Invalid review decisions.');
+  }
+  for (const [id, decision] of Object.entries(decisions)) {
+    const exercise = Object.hasOwn(byId, id) && byId[id];
+    if (!exercise || !decision || ![null, 'approved', 'rejected', 'unresolved'].includes(decision.status)
+      || (legacy && decision.status === null)
+      || (decision.asset != null && !exercise.assets.includes(decision.asset)
+        && uploads[decision.asset]?.exercise !== id)
+      || (decision.status === 'approved' && !decision.asset)
+      || (decision.notes != null && typeof decision.notes !== 'string')
+      || (decision.updated != null && typeof decision.updated !== 'string')
+      || (decision.reviewed != null && typeof decision.reviewed !== 'boolean')) {
+      throw Error('Invalid decision for ' + id + '.');
+    }
+  }
+  return decisions;
+}
+
+function openDatabase() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open('boomers-mobility-review-v1.1', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('review');
+    request.onsuccess = () => {
+      request.result.onversionchange = () => request.result.close();
+      resolve(request.result);
+    };
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(Error('Close other review app tabs and reload.'));
+  });
+}
+
+// Keep changes to decisions and their GIFs in a single transaction.
+function accessState(database, change) {
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction('review', change ? 'readwrite' : 'readonly');
+    const store = transaction.objectStore('review');
+    const request = store.get('state');
+    let result, failure;
+    request.onsuccess = () => {
+      try {
+        result = change ? change(request.result) : request.result;
+        if (change && result !== request.result) store.put(result, 'state');
+      } catch (error) {
+        failure = error;
+        transaction.abort();
+      }
+    };
+    transaction.oncomplete = () => resolve(result);
+    transaction.onabort = () => reject(failure || transaction.error || Error('Storage transaction cancelled.'));
+  });
+}
+
+function applyState(next) {
+  for (const [asset, url] of urls) {
+    if (!next.uploads[asset] || next.uploads[asset] !== state.uploads[asset]) {
+      URL.revokeObjectURL(url);
+      urls.delete(asset);
+    }
+  }
+  state = next;
+}
+
+function assetUrl(asset) {
+  const upload = state.uploads[asset];
+  if (!upload) return asset;
+  if (!urls.has(asset)) urls.set(asset, URL.createObjectURL(upload.blob));
+  return urls.get(asset);
+}
+
+function assetsFor(exercise) {
+  return [...exercise.assets, ...Object.keys(state.uploads).filter(asset =>
+    state.uploads[asset].exercise === exercise.id)];
+}
+
+function assetName(asset) {
+  return state.uploads[asset]?.name || asset.split('/').pop();
+}
+
+function reviewed(exercise) {
+  return state.decisions[exercise.id]?.reviewed === true;
+}
+
+function assignedAsset(exercise) {
+  const decision = state.decisions[exercise.id];
+  return decision?.status ? decision.asset || '' : exercise.approved || assetsFor(exercise)[0] || '';
+}
+
+function status(exercise) {
+  return state.decisions[exercise.id]?.status ||
+    (exercise.approved ? 'approved' : assetsFor(exercise).length ? 'pending' : 'unresolved');
+}
+
+const statusNames = {approved: 'Approved', pending: 'Awaiting GIF decision', rejected: 'Rejected', unresolved: 'Unresolved'};
+const reviewLabel = exercise => reviewed(exercise) ? 'Reviewed by me' : 'Unreviewed by me';
+
+function filtered() {
+  const filters = {
+    reviewed, unreviewed: exercise => !reviewed(exercise),
+    historical: exercise => Boolean(exercise.approved),
+    missing: exercise => !assetsFor(exercise).length,
+    uploaded: exercise => Object.values(state.uploads).some(upload => upload.exercise === exercise.id)
+  };
+  const query = $('search').value.trim().toLowerCase();
+  const filter = $('filter').value;
+  return exercises.filter(exercise => (exercise.id + ' ' + exercise.name).toLowerCase().includes(query)
+    && (filter === 'all' || (filters[filter] ? filters[filter](exercise) : status(exercise) === filter)));
+}
+
+function counts() {
+  const personal = exercises.filter(reviewed).length;
+  const missing = exercises.filter(exercise => !assetsFor(exercise).length).length;
+  const approved = exercises.filter(exercise => status(exercise) === 'approved').length;
+  const covered = sessions.filter(session => session.ids.every(id => status(byId[id]) === 'approved')).length;
+  $('stats').innerHTML = [[personal, 'Reviewed by me'], [exercises.length - personal, 'Unreviewed by me'],
+    [missing, 'Missing GIF'], [Object.keys(state.uploads).length, 'Uploaded GIFs']]
+    .map(([count, label]) => `<div class="stat"><b>${count}</b>${label}</div>`).join('');
+  $('progress').max = exercises.length;
+  $('progress').value = personal;
+  $('summary').textContent = `${personal}/${exercises.length} personally reviewed · ${approved}/${exercises.length} approved · ${covered}/${sessions.length} sessions fully approved`;
+}
+
+function choose(id) {
+  current = id;
+  const exercise = byId[id];
+  selected = assignedAsset(exercise) || assetsFor(exercise)[0] || '';
+  render();
+  $('list').querySelector('.active')?.scrollIntoView({block: 'nearest', inline: 'nearest', container: 'nearest'});
+}
+
+function redraw(notes) {
+  const id = current;
+  render();
+  if (notes !== undefined && current === id && $('notes')) $('notes').value = notes;
+}
+
+async function runOperation(work, message, after) {
+  if (!db || busy) return;
+  const id = current;
+  const notes = $('notes')?.value;
+  busy = true;
+  try {
+    const result = await work();
+    if (result === false) return;
+    $('message').textContent = message;
+    if (after) after();
+  } catch (error) {
+    $('message').textContent = error.message || 'The operation failed.';
+  } finally {
+    busy = false;
+    redraw(after && current === id ? undefined : current === id ? notes : $('notes')?.value);
+    if (!$('coverage').hidden) coverage();
+  }
+}
+
+function changeDecision(id, change) {
+  return accessState(db, latest => {
+    const next = change(latest.decisions[id], latest);
+    if (next) latest.decisions[id] = next;
+    else delete latest.decisions[id];
+    return {...latest};
+  }).then(applyState);
+}
+
+function render() {
+  counts();
+  const list = filtered();
+  if (list.length && !list.some(exercise => exercise.id === current)) {
+    choose(list[0].id);
+    return;
+  }
+  $('list').innerHTML = list.map(exercise => `<button data-id="${exercise.id}" class="${exercise.id === current ? 'active' : ''}">${exercise.id} · ${esc(exercise.name)}<br><small>${reviewLabel(exercise)} · ${statusNames[status(exercise)]}</small></button>`).join('') || 'No matching exercises.';
+  $('list').querySelectorAll('button').forEach(button => button.onclick = () => choose(button.dataset.id));
+  const index = list.findIndex(exercise => exercise.id === current);
+  $('prev').disabled = index <= 0;
+  $('next').disabled = index < 0 || index >= list.length - 1;
+  $('prev').onclick = () => choose(list[index - 1].id);
+  $('next').onclick = () => choose(list[index + 1].id);
+
+  // Follow the current search and filter, wrapping once at the end.
+  const nextReview = [...list.slice(index + 1), ...list.slice(0, Math.max(0, index))]
+    .find(exercise => !reviewed(exercise));
+  $('nextUnreviewed').disabled = !nextReview;
+  $('nextUnreviewed').onclick = () => choose(nextReview.id);
+  $('import').disabled = $('export').disabled = !db || busy;
+
+  const exercise = list[index];
+  if (!exercise) {
+    $('detail').innerHTML = '<p>No matching exercises.</p>';
+    return;
+  }
+  const {id} = exercise;
+  const decision = state.decisions[id];
+  const assigned = assignedAsset(exercise);
+  const options = assetsFor(exercise);
+  if (!options.includes(selected)) selected = assigned || options[0] || '';
+  const locked = !db || busy ? 'disabled' : '';
+  const variants = options.map((asset, i) => {
+    const label = state.uploads[asset] ? 'Uploaded GIF' : asset === exercise.approved ? 'Historical approval' :
+      i === 0 ? 'Preferred candidate' : 'Alternative ' + (i + 1);
+    return `<button data-index="${i}" aria-pressed="${asset === selected}" class="${asset === selected ? 'chosen' : ''}">
+      <img loading="lazy" src="${esc(assetUrl(asset))}" alt="">
+      <span class="variant-label">${label}</span>${esc(assetName(asset))}
+    </button>`;
+  }).join('');
+
+  $('detail').innerHTML = `
+    <span class="tag">${id} · ${statusNames[status(exercise)]}</span>
+    <span class="tag ${reviewed(exercise) ? 'personal' : ''}">${reviewLabel(exercise)}</span>
+    ${exercise.approved ? '<span class="tag">Historically approved</span>' : ''}
+    <h2>${esc(exercise.name)}</h2>
+    <p class="muted">Production ID: ${esc(exercise.production || 'Not recorded')} · Historical evidence: ${esc(exercise.evidence)}</p>
+    ${selected ? `<img class="hero" src="${esc(assetUrl(selected))}" alt="Animation of ${esc(exercise.name)}"><small>${esc(assetName(selected))}</small>` :
+      '<div class="note">No GIF available. Upload one for this exercise.</div>'}
+    ${status(exercise) === 'approved' && selected !== assigned ? `<p class="note">Approved GIF: ${esc(assetName(assigned))}</p>` : ''}
+    <div class="variants">${variants}</div>
+    <div class="actions"><button id="upload" ${locked}>Upload GIFs</button>
+      <input type="file" id="gifFiles" accept="image/gif,.gif" multiple hidden></div>
+    <h3>Instructions</h3><p>${esc(exercise.instruction)}</p>
+    <p><b>Technique cue:</b> ${esc(exercise.cue)}</p>
+    <div class="note"><b>Known limitations / verification</b><p>${esc(exercise.limitations || 'None recorded')}</p></div>
+    <p class="muted">Used in sessions ${sessions.filter(session => session.ids.includes(id)).map(session => session.id).join(', ')}</p>
+    <label for="notes">Review notes</label>
+    <textarea id="notes" placeholder="Saved when you record a review action">${esc(decision?.notes || '')}</textarea>
+    <div class="actions">
+      <button class="primary" id="approve" ${selected ? locked : 'disabled'}>Approve selected GIF</button>
+      <button class="danger" id="reject" ${locked}>Reject exercise assignment</button>
+      <button id="defer" ${locked}>Mark unresolved</button>
+      <button id="markReview" ${locked}>${reviewed(exercise) ? 'Mark unreviewed' : 'Mark reviewed'}</button>
+      <button id="reset" ${decision ? locked : 'disabled'}>Restore V8 status</button>
+    </div>`;
+
+  $('detail').querySelectorAll('[data-index]').forEach(button => button.onclick = () => {
+    selected = options[Number(button.dataset.index)];
+    redraw($('notes').value);
+  });
+  function record(status) {
+    const asset = selected || null;
+    const notes = $('notes').value;
+    runOperation(() => changeDecision(id, (_, latest) => {
+      if (asset && !exercise.assets.includes(asset) && latest.uploads[asset]?.exercise !== id) {
+        throw Error('This GIF is no longer available. Reload and select another GIF.');
+      }
+      return {status, asset, notes, reviewed: true, updated: new Date().toISOString()};
+    }), 'Review saved.', () => {});
+  }
+  $('approve').onclick = () => record('approved');
+  $('reject').onclick = () => record('rejected');
+  $('defer').onclick = () => record('unresolved');
+  $('markReview').onclick = () => {
+    const notes = $('notes').value;
+    const completed = !reviewed(exercise);
+    runOperation(() => changeDecision(id, previous => ({
+      status: null, asset: null, ...previous, notes, reviewed: completed, updated: new Date().toISOString()
+    })), completed ? 'Marked reviewed.' : 'Marked unreviewed.');
+  };
+  $('reset').onclick = () => runOperation(() => changeDecision(id, () => null), 'V8 status restored.', () => {
+    if (current === id) selected = assignedAsset(exercise);
+  });
+  $('upload').onclick = () => $('gifFiles').click();
+  $('gifFiles').onchange = event => {
+    const files = Array.from(event.target.files);
+    event.target.value = '';
+    if (!files.length) return;
+    let first;
+    runOperation(async () => {
+      const additions = {};
+      for (const file of files) {
+        await validateGif(file, file.name);
+        const asset = 'upload:' + crypto.randomUUID();
+        first ??= asset;
+        additions[asset] = {exercise: id, name: file.name, blob: new Blob([file], {type: 'image/gif'})};
+      }
+      applyState(await accessState(db, latest => ({...latest, uploads: {...latest.uploads, ...additions}})));
+      if (current === id) {
+        if (!filtered().some(item => item.id === id)) $('filter').value = 'all';
+        selected = first;
+      }
+    }, files.length === 1 ? 'GIF saved.' : `${files.length} GIFs saved.`);
+  };
+}
+
+// Count image frames by walking GIF blocks rather than searching for marker bytes.
+async function validateGif(blob, name) {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const signature = String.fromCharCode(...bytes.subarray(0, 6));
+  const tableSize = flags => flags & 128 ? 3 * (2 << (flags & 7)) : 0;
+  let offset = 13 + tableSize(bytes[10]), frames = 0, trailer = false;
+  function skipBlocks() {
+    while (offset < bytes.length) {
+      const size = bytes[offset++];
+      if (!size) return;
+      offset += size;
+    }
+  }
+  if (signature === 'GIF87a' || signature === 'GIF89a') {
+    while (offset < bytes.length) {
+      const marker = bytes[offset++];
+      if (marker === 0x3b) {
+        trailer = true;
+        break;
+      }
+      if (marker === 0x21) {
+        offset++;
+        skipBlocks();
+      } else if (marker === 0x2c && offset + 9 < bytes.length) {
+        offset += 10 + tableSize(bytes[offset + 8]);
+        skipBlocks();
+        frames++;
+      } else break;
+    }
+  }
+  if (!trailer || frames < 2) throw Error(name + ' must be a valid animated GIF.');
+  const url = URL.createObjectURL(new Blob([blob], {type: 'image/gif'}));
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+  } catch {
+    throw Error(name + ' could not be decoded as a GIF.');
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function coverage() {
+  $('coverage').innerHTML = `<h2>Session coverage</h2>
+    <p>Repeated exercises share one review. Uploaded GIFs count toward asset availability.</p>
+    <table><thead><tr><th>Session</th><th>Assets</th><th>Approved</th><th>My review</th></tr></thead><tbody>` +
+    sessions.map(session => {
+      const items = session.ids.map(id => byId[id]);
+      const total = items.length;
+      const available = items.filter(exercise => assetsFor(exercise).length).length;
+      const approved = items.filter(exercise => status(exercise) === 'approved').length;
+      return `<tr><td><details><summary>${session.id}. ${esc(session.name)}</summary>
+        ${items.map(exercise => `<p><button data-jump="${exercise.id}">${exercise.id} ${esc(exercise.name)}</button> ${reviewLabel(exercise)}</p>`).join('')}
+        </details></td><td>${available}/${total}</td><td>${approved}/${total}</td><td>${items.filter(reviewed).length}/${total}</td></tr>`;
+    }).join('') + '</tbody></table>';
+  $('coverage').querySelectorAll('[data-jump]').forEach(button => button.onclick = () => {
+    $('filter').value = 'all';
+    $('search').value = '';
+    tab(false);
+    choose(button.dataset.jump);
+  });
+}
+
+function tab(showCoverage) {
+  $('review').hidden = showCoverage;
+  $('coverage').hidden = !showCoverage;
+  $('exerciseTab').className = showCoverage ? '' : 'primary';
+  $('sessionTab').className = showCoverage ? 'primary' : '';
+  if (showCoverage) coverage();
+}
+
+function download(name, text, type) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([text], {type}));
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+function gifBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(',')[1]);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+function migrateDecisions(decisions) {
+  return Object.fromEntries(Object.entries(validateDecisions(decisions, {}, true))
+    .map(([id, decision]) => [id, {...decision, reviewed: true}]));
+}
+
+async function parseBackup(file) {
+  const backup = JSON.parse(await file.text());
+  if (backup?.source !== 'V8') throw Error('Unrecognised mobility review backup.');
+  if (backup.schema === 1) return {decisions: migrateDecisions(backup.decisions)};
+  if (backup.schema !== 2 || !Array.isArray(backup.uploads)) throw Error('Unsupported backup format.');
+
+  const uploads = {};
+  for (const entry of backup.uploads) {
+    if (!entry || typeof entry.id !== 'string' || !/^upload:[0-9a-f-]{36}$/.test(entry.id)
+      || Object.hasOwn(uploads, entry.id) || !Object.hasOwn(byId, entry.exercise)
+      || typeof entry.name !== 'string' || !entry.name || typeof entry.base64 !== 'string') {
+      throw Error('Invalid GIF entry in backup.');
+    }
+    const bytes = Uint8Array.from(atob(entry.base64), char => char.charCodeAt(0));
+    const blob = new Blob([bytes], {type: 'image/gif'});
+    await validateGif(blob, entry.name);
+    uploads[entry.id] = {exercise: entry.exercise, name: entry.name, blob};
+  }
+  return {decisions: validateDecisions(backup.decisions, uploads), uploads};
+}
+
+$('exerciseTab').onclick = () => tab(false);
+$('sessionTab').onclick = () => tab(true);
+$('search').oninput = render;
+$('filter').onchange = render;
+$('export').onclick = () => runOperation(async () => {
+  const latest = await accessState(db);
+  const uploads = await Promise.all(Object.entries(latest.uploads).map(async ([id, upload]) => ({
+    id, exercise: upload.exercise, name: upload.name, base64: await gifBase64(upload.blob)
+  })));
+  download('mobility-review-backup.json', JSON.stringify({schema: 2, source: 'V8', decisions: latest.decisions, uploads}), 'application/json');
+}, 'Full backup exported.');
+$('csv').onclick = () => {
+  const quote = value => '"' + String(value ?? '').replaceAll('"', '""') + '"';
+  const rows = [['ID', 'Exercise', 'Status', 'Selected asset', 'Historical evidence', 'Notes', 'Decision date', 'Personally reviewed'],
+    ...exercises.map(exercise => {
+      const decision = state.decisions[exercise.id];
+      const asset = assignedAsset(exercise);
+      return [exercise.id, exercise.name, status(exercise), state.uploads[asset]?.name || asset,
+        exercise.evidence, decision?.notes, decision?.updated, reviewed(exercise) ? 'Yes' : 'No'];
+    })];
+  download('mobility-review-register.csv', rows.map(row => row.map(quote).join(',')).join('\r\n'), 'text/csv');
+};
+$('import').onclick = () => $('file').click();
+$('file').onchange = event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file || !db || busy) return;
+  runOperation(async () => {
+    const imported = await parseBackup(file);
+    const scope = imported.uploads ? 'review decisions and uploaded GIFs' : 'review decisions';
+    if (!confirm('Replace current ' + scope + ' with this backup?')) return false;
+    applyState(await accessState(db, latest => ({...latest, ...imported})));
+    selected = assignedAsset(byId[current]);
+  }, 'Backup restored.', () => {});
+};
+
+async function start() {
+  render();
+  try {
+    const database = await openDatabase();
+    let migrationWarning = '';
+    applyState(await accessState(database, existing => {
+      if (existing) return existing;
+      const initial = emptyState();
+      try {
+        const saved = localStorage.getItem(legacyKey);
+        if (saved !== null) initial.decisions = migrateDecisions(JSON.parse(saved));
+      } catch {
+        migrationWarning = 'V8 decisions could not be migrated. You can import a V8 JSON backup.';
+      }
+      return initial;
+    }));
+    db = database;
+    $('message').textContent = migrationWarning;
+  } catch (error) {
+    $('message').textContent = 'Browser storage unavailable. Reload to try again. ' + error.message;
+  } finally {
+    busy = false;
+    choose(current);
+    if (!$('coverage').hidden) coverage();
+  }
+}
+start();
 </script></html>
